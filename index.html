@@ -227,8 +227,8 @@ canvas#fx{position:fixed;inset:0;z-index:65;pointer-events:none}
 #xlights{position:absolute;pointer-events:none;z-index:4}
 #xlights .wire{position:absolute;inset:0;border:2px solid #0b3d1f;border-radius:18px}
 #xlights i{position:absolute;width:11px;height:14px;margin:-6px 0 0 -5px;border-radius:50% 50% 55% 55%;
-  background:var(--c);box-shadow:0 0 10px 3px var(--c);animation:xb 1.6s ease-in-out infinite}
-@keyframes xb{0%,100%{opacity:1;filter:brightness(1.25)}50%{opacity:.25;filter:brightness(.6);box-shadow:0 0 2px 0 var(--c)}}
+  background:var(--c);box-shadow:0 0 6px 2px var(--c);animation:xb 1.6s ease-in-out infinite;will-change:opacity}
+@keyframes xb{0%,100%{opacity:1}50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){#xlights i{animation:none}}
 .mi{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;object-fit:contain;pointer-events:none}
 .mbtn .mi{width:1.1em;height:1.1em;vertical-align:middle}
@@ -241,6 +241,7 @@ canvas#fx{position:fixed;inset:0;z-index:65;pointer-events:none}
 #tops div{display:flex;align-items:center;justify-content:center;text-align:center;min-height:clamp(34px,6.4vh,58px);padding:4px 6px;border-radius:clamp(10px,1.2vw,16px);
   background:linear-gradient(180deg,#2a2150,#1b1536);border:2px solid #4CC9F0;color:#fff;font-weight:900;letter-spacing:-.01em;line-height:1.05;
   font-size:clamp(12px,1.55vw,22px);text-shadow:0 2px 6px rgba(0,0,0,.6);box-shadow:0 0 14px rgba(76,201,240,.25);overflow:hidden;overflow-wrap:anywhere}
+.topicpill{display:inline-block;margin:min(8px,1vh) auto min(2px,.4vh);padding:min(5px,.7vh) 16px;border-radius:999px;background:#4CC9F0;color:#04202a;font-weight:900;font-size:min(clamp(14px,2vw,22px),2.8vh);letter-spacing:.02em}
 </style>
 </head>
 <body>
@@ -261,7 +262,7 @@ canvas#fx{position:fixed;inset:0;z-index:65;pointer-events:none}
       <button class="chip" id="optReshuffle">Fresh board when all 30 are gone</button>
     </div>
     <button class="start" id="start">Start the game</button>
-    <div class="ver">Dec 10 build</div>
+    <div class="ver">Christmas Dec 15 v3</div>
   </div>
 </div>
 
@@ -627,7 +628,7 @@ function showCard(card,idx){
   r.classList.remove('hide');r.classList.remove('lit');
   var art=ART[info.art]?'<img src="'+ART[info.art]+'" alt="">':svgArt(info.art);
   r.innerHTML='<div class="card'+(info.dd?' dd':'')+'" style="border-color:'+info.bg+'">'+
-    '<div class="eyebrow">'+esc(tn(ft))+'</div>'+
+    '<div class="eyebrow">'+esc(tn(ft))+'</div>'+(window.xTopic?window.xTopic(idx):'')+
     '<div class="art">'+art+'</div>'+
     '<h2 style="color:'+info.bg+'">'+info.title+'</h2>'+
     '<p>'+info.sub+'</p>'+(fnote?'<p class="firenote">'+fnote+'</p>':'')+
@@ -836,7 +837,7 @@ function stealJudge(idx,card,who,again,tried){
   var r=document.getElementById('reveal');
   r.innerHTML='<div class="card pop stl" style="border-color:'+info.bg+'">'+
     '<div class="eyebrow" style="color:var(--zap)">'+(tried.length>1?'The second steal goes to':'The steal goes to')+'</div>'+
-    '<div class="stealname" style="color:'+t.color+'">'+esc(tn(t))+'</div>'+
+    '<div class="stealname" style="color:'+t.color+'">'+esc(tn(t))+'</div>'+(window.xTopic?window.xTopic(idx):'')+
     '<p class="stealsub" id="sSub">Same question &nbsp;&middot;&nbsp; playing for '+info.title+'</p>'+
     (card[0]==='dd'?wagerHtml(info.flat):'')+
     (S.q?'<div class="stq">'+esc(S.q.q)+'</div>':'')+
@@ -1098,28 +1099,35 @@ function beep(freq,dur){
 <script>
 (function(){
   var cv,cx,fl=[],on=false,fade=1,raf=0,W=0,H=0,dpr=1;
-  function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+  function size(){dpr=1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
   function mk(top){
     var r=Math.random(),big=r<.25;
     return {x:Math.random()*W,y:top?-20-Math.random()*40:Math.random()*H*.5-30,
       s:big?16+Math.random()*12:7+Math.random()*9,v:big?55+Math.random()*40:80+Math.random()*70,
       d:Math.random()*6.28,ds:.8+Math.random()*1.4,a:.55+Math.random()*.45,rot:Math.random()*6.28,rs:(Math.random()-.5)*1.6};
   }
+  var SP={};
+  function sprite(sz){
+    var k=Math.round(sz/4)*4;if(SP[k])return SP[k];
+    var c=document.createElement('canvas'),n=k*2+8;c.width=c.height=n;var x=c.getContext('2d');
+    x.translate(n/2,n/2);x.strokeStyle='#fff';x.lineCap='round';x.lineWidth=Math.max(1.6,k/5);x.shadowColor='#9fd8ff';x.shadowBlur=4;
+    var r=k;
+    for(var i=0;i<3;i++){x.rotate(Math.PI/3);x.beginPath();x.moveTo(0,-r);x.lineTo(0,r);
+      x.moveTo(0,-r*.55);x.lineTo(-r*.28,-r*.8);x.moveTo(0,-r*.55);x.lineTo(r*.28,-r*.8);
+      x.moveTo(0,r*.55);x.lineTo(-r*.28,r*.8);x.moveTo(0,r*.55);x.lineTo(r*.28,r*.8);x.stroke()}
+    return SP[k]={c:c,n:n,k:k};
+  }
   function flake(f){
+    var sp=sprite(f.s),h=f.s/2*(sp.n/(sp.k*2)); /* draw so the arm length matches f.s/2 */
     cx.save();cx.translate(f.x,f.y);cx.rotate(f.rot);cx.globalAlpha=f.a*Math.max(0,fade);
-    cx.strokeStyle='#fff';cx.lineCap='round';cx.lineWidth=Math.max(1.2,f.s/8);cx.shadowColor='#9fd8ff';cx.shadowBlur=6;
-    var r=f.s/2;
-    for(var i=0;i<3;i++){cx.rotate(Math.PI/3);cx.beginPath();cx.moveTo(0,-r);cx.lineTo(0,r);
-      cx.moveTo(0,-r*.55);cx.lineTo(-r*.28,-r*.8);cx.moveTo(0,-r*.55);cx.lineTo(r*.28,-r*.8);
-      cx.moveTo(0,r*.55);cx.lineTo(-r*.28,r*.8);cx.moveTo(0,r*.55);cx.lineTo(r*.28,r*.8);cx.stroke()}
-    cx.restore();
+    var d=sp.n*(f.s/2)/sp.k;cx.drawImage(sp.c,-d/2,-d/2,d,d);cx.restore();
   }
   var last=0;
   function tick(t){
     var dt=Math.min(.05,(t-last)/1000||0);last=t;
     cx.clearRect(0,0,W,H);
     if(!on){fade-=dt/.6;if(fade<=0)fl.length=0}
-    if(on){var n=Math.round(90*dt*(W/1280)*3);for(var k=0;k<n&&fl.length<260;k++)fl.push(mk(true))}
+    if(on){var n=Math.round(60*dt*(W/1280)*3);for(var k=0;k<n&&fl.length<110;k++)fl.push(mk(true))}
     for(var i=fl.length-1;i>=0;i--){
       var f=fl[i];f.y+=f.v*dt;f.d+=f.ds*dt;f.x+=Math.sin(f.d)*28*dt;f.rot+=f.rs*dt;
       if(f.y>H+30)fl.splice(i,1);else flake(f);
@@ -1131,7 +1139,7 @@ function beep(freq,dur){
     if(!cv){cv=document.createElement('canvas');cv.style.cssText='position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:80;pointer-events:none';
       document.body.appendChild(cv);cx=cv.getContext('2d');addEventListener('resize',size)}
     size();cv.style.display='block';on=true;fade=1;
-    for(var i=0;i<40;i++)fl.push(mk(false));
+    for(var i=0;i<25;i++)fl.push(mk(false));
     if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}
   };
   window.snowOff=function(){on=false};
@@ -1151,6 +1159,7 @@ function beep(freq,dur){
     try{localStorage.setItem('zapTopics2',JSON.stringify(ins.map(function(i){return i.value})))}catch(e){}
     if(window.xBuild)setTimeout(window.xBuild,0);
   }
+  window.xTopic=function(i){var t=ins[i%6]&&ins[i%6].value.trim();return t?'<div class="topicpill">'+t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>':''};
   ins.forEach(function(i){i.addEventListener('input',render)});
   render();
 })();
