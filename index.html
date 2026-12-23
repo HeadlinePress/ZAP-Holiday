@@ -12,6 +12,9 @@ html,body{margin:0;height:100%;background:#0d0a1a;font-family:system-ui,-apple-s
 #b1{background:#1fd6a1}#b2{background:#4cc9f0}
 #pick small{display:block;font-weight:600;font-size:.4em;margin-top:.3em;opacity:.8}
 #frame{position:fixed;inset:0;width:100%;height:100%;border:0;display:none}
+#nxt{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(13,10,26,.94);text-align:center}
+#nxt div{font-size:min(14vw,130px);font-weight:900;color:#4cc9f0;letter-spacing:.06em}
+#nxt small{display:block;font-size:.2em;color:#fff;opacity:.8;letter-spacing:.1em;margin-top:.4em}
 #sw{position:fixed;left:8px;bottom:8px;z-index:5;display:none;gap:0;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.5)}
 #sw button{font:inherit;font-size:15px;font-weight:800;padding:9px 16px;border:0;cursor:pointer;background:#1c1733;color:#fff}
 #sw button.on{background:#ffd84a;color:#10131c}
@@ -21,7 +24,7 @@ html,body{margin:0;height:100%;background:#0d0a1a;font-family:system-ui,-apple-s
 <div class="row"><button id="b1">Round 1<small>Movies, Songs, Home Alone, Who Am I?, Holiday Toys, Puzzle</small></button>
 <button id="b2">Round 2<small>Scrambled Santa, Trivia, Quotes, Teamed Up, Mashup, A Christmas Story</small></button></div></div>
 <iframe id="frame" title="Zap game" allow="fullscreen; autoplay"></iframe>
-<div id="sw"><button id="s1">Round 1</button><button id="s2">Round 2</button></div>
+<div id="nxt"><div>ROUND 2<small>Scores carry over</small></div></div><div id="sw"><button id="s1">Round 1</button><button id="s2">Round 2</button></div>
 <script type="text/plain" id="g1"><!doctype html>
 <html lang="en">
 <head>
@@ -358,7 +361,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
       <button class="chip on" id="optReshuffle">Fresh board when all 30 are gone</button>
     </div>
     <button class="start" id="start">Start the game</button>
-    <div class="ver">Christmas Dec 19 v41</div>
+    <div class="ver">Christmas Dec 23 v42</div>
   </div>
 </div>
 
@@ -869,9 +872,15 @@ function igniteFx(t){
   [440,554,659,880].forEach(function(f,i){setTimeout(function(){beep(f,.12)},i*90)});
   toast('\uD83D\uDD25 '+tn(t)+' is on fire!');
 }
+function xHand(){
+  try{if(window.parent&&window.parent!==window&&window.parent.zapRoundEnd){
+    return window.parent.zapRoundEnd(S.teams.map(function(t){return {name:t.name,score:t.score,mascot:t.mascot}}))}}catch(e){}
+  return false;
+}
 function endTurn(again){
   S.wager=0;
   if(S.used.filter(function(x){return !x}).length===0){
+    if(xHand())return;
     if(S.reshuffle){newDeck();drawGrid()} else {showWin();return}
   }
   if(again)updateTurn(); else nextTeam();
@@ -1766,7 +1775,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
       <button class="chip on" id="optReshuffle">Fresh board when all 30 are gone</button>
     </div>
     <button class="start" id="start">Start the game</button>
-    <div class="ver">Christmas Round 2 Dec 19 v36</div>
+    <div class="ver">Christmas Round 2 Dec 23 v37</div>
   </div>
 </div>
 
@@ -1893,6 +1902,7 @@ toggle('optSound','sound');toggle('optReshuffle','reshuffle');
 document.getElementById('start').onclick=function(){
   S.teams=[].map.call(names.children,function(cell,i){var inp=cell.querySelector('input');
     return {name:(inp.value||'Team '+(i+1)).trim(),score:0,color:COLORS[i%10],mascot:cell.dataset.m,streak:0,fire:false}});
+  if(window.xCarry&&window.xCarry.length){S.teams=window.xCarry.map(function(t,i){return {name:t.name,score:t.score,color:COLORS[i%10],mascot:t.mascot,streak:0,fire:false}})}
   S.cur=0;S.hist=[];newDeck();
   document.getElementById('setup').classList.add('hide');
   document.getElementById('game').classList.remove('hide');
@@ -2874,6 +2884,15 @@ var f=document.getElementById('frame'),pk=document.getElementById('pick'),sw=doc
 function mark(){document.getElementById('s1').className=cur===1?'on':'';document.getElementById('s2').className=cur===2?'on':''}
 function go(n){var t=document.getElementById('g'+n).textContent.split('<\\/script').join('</script');cur=n;f.srcdoc=t;pk.style.display='none';f.style.display='block';sw.style.display='flex';mark()}
 function over(){try{var w=f.contentDocument.getElementById('win');return !!w&&!w.classList.contains('hide')}catch(e){return false}}
+window.zapRoundEnd=function(teams){
+  if(cur!==1)return false;
+  var o=document.getElementById('nxt');o.style.display='flex';
+  setTimeout(function(){
+    go(2);
+    f.onload=function(){f.onload=null;try{var w=f.contentWindow;w.xCarry=teams;w.document.getElementById('start').click()}catch(e){}o.style.display='none'};
+  },1800);
+  return true;
+};
 function pick(n){if(n===cur&&!over()){if(!confirm('Start Round '+n+' over? The current game will be lost.'))return}
  else if(n!==cur&&!over()){if(!confirm('Switch to Round '+n+'? The current game will be lost.'))return}
  go(n)}
