@@ -371,7 +371,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
       <button class="chip on" id="optReshuffle">Fresh board when all 30 are gone</button>
     </div>
     <button class="start" id="start">Start the game</button>
-    <div class="ver">Christmas Dec 23 v43</div>
+    <div class="ver">Christmas Dec 23 v44</div>
   </div>
 </div>
 
@@ -420,7 +420,7 @@ window.ZAP_SONGS=[
 
 /* 30 pockets */
 var DECK = [
-  ['p',1],['p',1],
+  ['p',1],['twist',0],
   ['p',2],['p',2],['p',2],['p',2],['p',2],
   ['p',3],['p',3],['p',3],['p',3],
   ['p',4],['p',4],['p',4],
@@ -740,6 +740,8 @@ function cardInfo(card,sc){
   if(k==='dd'){var w=S.wager||5;return{k:k,dd:true,wager:w,title:'DAILY DOUBLE',bg:'#4CC9F0',art:'dd',
     sub:'The team announces its wager first, 1 to 10 points. Set it, then ask the question.',
     yes:'+'+w,no:'&minus;'+w,yesN:'Add '+w,noN:'Lose '+w};}
+  if(k==='twist')return {k:k,twist:true,title:'TWIST',sub:'Right: your score doubles. Wrong: every team\u2019s score doubles, and again on each missed steal.',bg:'#B14CFF',art:'twist',
+       yes:'Correct',no:'Wrong',yesN:'Your score doubles',noN:'Every team doubles'};
   var zero = (sc<=0 && ZERO[k]) ? ZERO[k] : 0;
   if(k==='zap')return {k:k,zap:true,title:'ZAP!',sub:'The biggest card on the board, and the most dangerous.',bg:'#FFE03D',art:'zap',
        yes:'+10',no:'ZERO',yesN:'Add 10',noN:'Score drops to zero'};
@@ -820,6 +822,9 @@ function wireWager(val,onChange){
   });
 }
 
+/* TWIST card: a correct answer doubles that team; a miss doubles every team. Scores of zero or less stay put. */
+function twistOne(t){if(t.score>0)t.score*=2}
+function twistAll(){S.teams.forEach(twistOne);beep(300,.12);setTimeout(function(){beep(420,.12)},130);confetti('#B14CFF',70);toast('\uD83C\uDF00 TWIST! Every team\u2019s score doubles!');updateScores()}
 function judge(card,idx,info,right){
   var k=card[0],v=card[1],t=S.teams[S.cur],again=false,M=(right&&window.xMult&&(info.zap||info.dd||k==='p'))?window.xMult():1;
   if(right&&M>1)toast('\u00d7'+M+' for answering in '+(M===3?'one clue':'two clues')+'!');
@@ -831,6 +836,7 @@ function judge(card,idx,info,right){
   if(info.dd){ t.score+=right?info.wager*M:-info.wager; if(right){confetti(info.bg,90);beep(880,.16)} else beep(220,.2); finish(idx,info,false,right); return; }
   if(info.zero){ t.score+=right?info.zero:-info.zero; if(right)confetti(info.bg,36); finish(idx,info,false,right); return; }
   if(k==='p'){ t.score+=right?(info.fireV||v)*M:-v; if(right)confetti(info.fireV?'#FF7A1A':info.bg,info.fireV?70:24); }
+  else if(k==='twist'){ if(right){twistOne(t);confetti(info.bg,90);beep(740,.14)} else twistAll(); }
   else if(k==='dbl'){ if(right){t.score*=2;confetti(info.bg,80);beep(740,.14)} else {t.score=Math.floor(t.score/2);beep(220,.2)} }
   else if(k==='extra'){ t.score+=right?5:-5; if(right){again=true;confetti(info.bg,60)} }
   else if(k==='swap'){
@@ -926,6 +932,7 @@ function stealInfo(card,sc){
   if(k==='dbl') return sc<=0
     ? {flat:2,  title:'DOUBLE', bg:'#FF9F1C', art:'dbl', yes:'Add 2', no:'Lose 2'}
     : {dbl:1,   title:'DOUBLE', bg:'#FF9F1C', art:'dbl', yes:'Score doubles', no:'Score is cut in half'};
+  if(k==='twist')return {twist:1,title:'TWIST',bg:'#B14CFF',art:'twist',yes:'Your score doubles',no:'Every team doubles'};
   if(k==='swap')return {flat:4, title:'SWAP',   bg:'#FF4D6D', art:'swap',  yes:'Add 4', no:'Lose 4'};
   return             {flat:2, title:'GO AGAIN', bg:'#7B6CFF', art:'extra', yes:'Add 2', no:'Lose 2'};
 }
@@ -1018,6 +1025,8 @@ function stealResult(idx,info,who,right,again,tried){
   if(info.zap){
     if(right){ t.score+=10;confetti(info.bg,100);beep(880,.18) }
     else { zapTeam(who) }
+  } else if(info.twist){
+    if(right){ twistOne(t);confetti(info.bg,80);beep(740,.14) } else { twistAll() }
   } else if(info.dbl){
     if(right){ t.score*=2;confetti(info.bg,80);beep(740,.14) }
     else { t.score=Math.floor(t.score/2);beep(220,.2) }
@@ -1156,6 +1165,7 @@ function svgArt(kind){
   var c={zap:'#FFE03D',dbl:'#FF9F1C',swap:'#FF4D6D',extra:'#7B6CFF'}[kind]||'#19D3A2';
   if(kind==='zap')return '<svg viewBox="0 0 100 100"><path d="M58 6 26 56h20l-8 38 34-52H50z" fill="'+c+'"/></svg>';
   if(kind==='dd')return '<svg viewBox="0 0 100 100"><polygon points="50.0,2.0 60.1,12.3 74.0,8.4 77.6,22.4 91.6,26.0 87.7,39.9 98.0,50.0 87.7,60.1 91.6,74.0 77.6,77.6 74.0,91.6 60.1,87.7 50.0,98.0 39.9,87.7 26.0,91.6 22.4,77.6 8.4,74.0 12.3,60.1 2.0,50.0 12.3,39.9 8.4,26.0 22.4,22.4 26.0,8.4 39.9,12.3" fill="#4CC9F0"/><circle cx="50" cy="50" r="31" fill="#0E0B14"/><text x="50" y="61.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,Arial,sans-serif" font-weight="900" font-size="33" letter-spacing="-2" fill="#FFE03D">DD</text></svg>';
+  if(kind==='twist')return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#B14CFF" stroke-width="8" stroke-dasharray="200 80"/><text x="50" y="66" font-size="46" font-weight="900" text-anchor="middle" fill="#B14CFF" font-family="Arial Black,Arial,sans-serif">x2</text></svg>';
   if(kind==='dbl')return '<svg viewBox="0 0 100 100"><circle cx="38" cy="38" r="26" fill="none" stroke="'+c+'" stroke-width="8"/><circle cx="64" cy="64" r="26" fill="none" stroke="'+c+'" stroke-width="8"/></svg>';
   if(kind==='swap')return '<svg viewBox="0 0 100 100"><path d="M18 34h54l-16-16M82 66H28l16 16" fill="none" stroke="'+c+'" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   if(kind==='extra')return '<svg viewBox="0 0 100 100"><path d="M50 14a36 36 0 1 0 36 36" fill="none" stroke="'+c+'" stroke-width="9" stroke-linecap="round"/><path d="M68 10 88 26 66 40z" fill="'+c+'"/></svg>';
@@ -1813,7 +1823,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
       <button class="chip on" id="optReshuffle">Fresh board when all 30 are gone</button>
     </div>
     <button class="start" id="start">Start the game</button>
-    <div class="ver">Christmas Round 2 Dec 23 v38</div>
+    <div class="ver">Christmas Round 2 Dec 23 v39</div>
   </div>
 </div>
 
@@ -1862,7 +1872,7 @@ window.ZAP_SONGS=[
 
 /* 30 pockets */
 var DECK = [
-  ['p',1],['p',1],
+  ['p',1],['twist',0],
   ['p',2],['p',2],['p',2],['p',2],['p',2],
   ['p',3],['p',3],['p',3],['p',3],
   ['p',4],['p',4],['p',4],
@@ -2183,6 +2193,8 @@ function cardInfo(card,sc){
   if(k==='dd'){var w=S.wager||5;return{k:k,dd:true,wager:w,title:'DAILY DOUBLE',bg:'#4CC9F0',art:'dd',
     sub:'The team announces its wager first, 1 to 10 points. Set it, then ask the question.',
     yes:'+'+w,no:'&minus;'+w,yesN:'Add '+w,noN:'Lose '+w};}
+  if(k==='twist')return {k:k,twist:true,title:'TWIST',sub:'Right: your score doubles. Wrong: every team\u2019s score doubles, and again on each missed steal.',bg:'#B14CFF',art:'twist',
+       yes:'Correct',no:'Wrong',yesN:'Your score doubles',noN:'Every team doubles'};
   var zero = (sc<=0 && ZERO[k]) ? ZERO[k] : 0;
   if(k==='zap')return {k:k,zap:true,title:'ZAP!',sub:'The biggest card on the board, and the most dangerous.',bg:'#FFE03D',art:'zap',
        yes:'+10',no:'ZERO',yesN:'Add 10',noN:'Score drops to zero'};
@@ -2263,6 +2275,9 @@ function wireWager(val,onChange){
   });
 }
 
+/* TWIST card: a correct answer doubles that team; a miss doubles every team. Scores of zero or less stay put. */
+function twistOne(t){if(t.score>0)t.score*=2}
+function twistAll(){S.teams.forEach(twistOne);beep(300,.12);setTimeout(function(){beep(420,.12)},130);confetti('#B14CFF',70);toast('\uD83C\uDF00 TWIST! Every team\u2019s score doubles!');updateScores()}
 function judge(card,idx,info,right){
   var k=card[0],v=card[1]*(window.xDuo?2:1),t=S.teams[S.cur],again=false,hf=function(x){return(right&&window.xHint)?Math.ceil(x/2):x},M=(right&&window.xMult&&(info.zap||info.dd||k==='p'))?window.xMult():1;
   if(right&&M>1)toast('\u00d7'+M+' for answering in '+(M===3?'one clue':'two clues')+'!');
@@ -2274,6 +2289,7 @@ function judge(card,idx,info,right){
   if(info.dd){ t.score+=right?hf(info.wager*M):-info.wager; if(right){confetti(info.bg,90);beep(880,.16)} else beep(220,.2); finish(idx,info,false,right); return; }
   if(info.zero){ t.score+=right?info.zero:-info.zero; if(right)confetti(info.bg,36); finish(idx,info,false,right); return; }
   if(k==='p'){ t.score+=right?hf((info.fireV||v)*M):-v; if(right)confetti(info.fireV?'#FF7A1A':info.bg,info.fireV?70:24); }
+  else if(k==='twist'){ if(right){twistOne(t);confetti(info.bg,90);beep(740,.14)} else twistAll(); }
   else if(k==='dbl'){ if(right){t.score*=2;confetti(info.bg,80);beep(740,.14)} else {t.score=Math.floor(t.score/2);beep(220,.2)} }
   else if(k==='extra'){ t.score+=right?5:-5; if(right){again=true;confetti(info.bg,60)} }
   else if(k==='swap'){
@@ -2363,6 +2379,7 @@ function stealInfo(card,sc){
   if(k==='dbl') return sc<=0
     ? {flat:2,  title:'DOUBLE', bg:'#FF9F1C', art:'dbl', yes:'Add 2', no:'Lose 2'}
     : {dbl:1,   title:'DOUBLE', bg:'#FF9F1C', art:'dbl', yes:'Score doubles', no:'Score is cut in half'};
+  if(k==='twist')return {twist:1,title:'TWIST',bg:'#B14CFF',art:'twist',yes:'Your score doubles',no:'Every team doubles'};
   if(k==='swap')return {flat:4, title:'SWAP',   bg:'#FF4D6D', art:'swap',  yes:'Add 4', no:'Lose 4'};
   return             {flat:2, title:'GO AGAIN', bg:'#7B6CFF', art:'extra', yes:'Add 2', no:'Lose 2'};
 }
@@ -2455,6 +2472,8 @@ function stealResult(idx,info,who,right,again,tried){
   if(info.zap){
     if(right){ t.score+=10;confetti(info.bg,100);beep(880,.18) }
     else { zapTeam(who) }
+  } else if(info.twist){
+    if(right){ twistOne(t);confetti(info.bg,80);beep(740,.14) } else { twistAll() }
   } else if(info.dbl){
     if(right){ t.score*=2;confetti(info.bg,80);beep(740,.14) }
     else { t.score=Math.floor(t.score/2);beep(220,.2) }
@@ -2593,6 +2612,7 @@ function svgArt(kind){
   var c={zap:'#FFE03D',dbl:'#FF9F1C',swap:'#FF4D6D',extra:'#7B6CFF'}[kind]||'#19D3A2';
   if(kind==='zap')return '<svg viewBox="0 0 100 100"><path d="M58 6 26 56h20l-8 38 34-52H50z" fill="'+c+'"/></svg>';
   if(kind==='dd')return '<svg viewBox="0 0 100 100"><polygon points="50.0,2.0 60.1,12.3 74.0,8.4 77.6,22.4 91.6,26.0 87.7,39.9 98.0,50.0 87.7,60.1 91.6,74.0 77.6,77.6 74.0,91.6 60.1,87.7 50.0,98.0 39.9,87.7 26.0,91.6 22.4,77.6 8.4,74.0 12.3,60.1 2.0,50.0 12.3,39.9 8.4,26.0 22.4,22.4 26.0,8.4 39.9,12.3" fill="#4CC9F0"/><circle cx="50" cy="50" r="31" fill="#0E0B14"/><text x="50" y="61.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,Arial,sans-serif" font-weight="900" font-size="33" letter-spacing="-2" fill="#FFE03D">DD</text></svg>';
+  if(kind==='twist')return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#B14CFF" stroke-width="8" stroke-dasharray="200 80"/><text x="50" y="66" font-size="46" font-weight="900" text-anchor="middle" fill="#B14CFF" font-family="Arial Black,Arial,sans-serif">x2</text></svg>';
   if(kind==='dbl')return '<svg viewBox="0 0 100 100"><circle cx="38" cy="38" r="26" fill="none" stroke="'+c+'" stroke-width="8"/><circle cx="64" cy="64" r="26" fill="none" stroke="'+c+'" stroke-width="8"/></svg>';
   if(kind==='swap')return '<svg viewBox="0 0 100 100"><path d="M18 34h54l-16-16M82 66H28l16 16" fill="none" stroke="'+c+'" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   if(kind==='extra')return '<svg viewBox="0 0 100 100"><path d="M50 14a36 36 0 1 0 36 36" fill="none" stroke="'+c+'" stroke-width="9" stroke-linecap="round"/><path d="M68 10 88 26 66 40z" fill="'+c+'"/></svg>';
